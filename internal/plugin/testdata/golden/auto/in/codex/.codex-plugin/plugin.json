@@ -1,0 +1,6 @@
+{
+  "name": "codex-tools",
+  "version": "0.9.0",
+  "description": "Codex plugin",
+  "skills": "./skills/"
+}
