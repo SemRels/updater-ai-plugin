@@ -1,4 +1,4 @@
-# Contributing to plugin-template
+# Contributing to updater-ai-plugin
 
 Thank you for your interest in contributing.
 
