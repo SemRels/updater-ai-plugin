@@ -83,7 +83,7 @@ func TestRun(t *testing.T) {
 				"SEMREL_PLUGIN_FORMATS": "gemini-extension",
 			},
 			wantCode:    1,
-			wantStderr:  "plugin_schema_version=1\nupdater-ai-plugin: no AI agent artifacts with version fields found (set optional to ignore)\n",
+			wantStderr:  "plugin_schema_version=1\nupdater-ai-plugin: no AI agent artifacts with version fields found (missing; set optional: true to ignore)\n",
 			wantPlugin:  pluginJSON,
 			wantSkillMD: skillMD,
 		},

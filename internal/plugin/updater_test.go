@@ -5,8 +5,10 @@
 package plugin
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -346,6 +348,31 @@ func TestRunPreservesFileMode(t *testing.T) {
 	entries, err := os.ReadDir(root)
 	require.NoError(t, err)
 	require.Len(t, entries, 1, "no temporary files left behind")
+}
+
+func TestRunSkipsUnreadableDirectories(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("permission bits are not enforced")
+	}
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "gemini-extension.json"), []byte(`{"version": "0.1.0"}`), 0o644))
+	locked := filepath.Join(root, "locked")
+	require.NoError(t, os.Mkdir(locked, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(locked, "gemini-extension.json"), []byte(`{"version": "0.1.0"}`), 0o644))
+	require.NoError(t, os.Chmod(locked, 0o000))
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+
+	res, err := Run(Config{Root: root, Version: "1.2.3", AutoDetect: true, DryRun: true})
+	require.NoError(t, err)
+	require.Len(t, res.Files, 1)
+	require.Equal(t, "gemini-extension.json", res.Files[0].Path)
+	require.Contains(t, res.Warnings, "skipped unreadable locked")
+
+	require.NoError(t, os.Chmod(root, 0o000))
+	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
+	_, err = Run(Config{Root: root, Version: "1.2.3", AutoDetect: true, DryRun: true})
+	require.ErrorIs(t, err, fs.ErrPermission)
 }
 
 func TestRunRejectsUnsafeVersion(t *testing.T) {

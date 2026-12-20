@@ -166,7 +166,7 @@ func Run(cfg Config) (Result, error) {
 	if versioned == 0 {
 		msg := "no AI agent artifacts with version fields found"
 		if !cfg.Optional {
-			return result, errors.New(msg + " (set optional to ignore)")
+			return result, errors.New(msg + " (missing; set optional: true to ignore)")
 		}
 		result.Warnings = append(result.Warnings, msg)
 	}
@@ -221,14 +221,23 @@ func collect(root string, cfg Config) ([]candidate, []string, error) {
 			enabled[f] = true
 		}
 		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				return walkErr
-			}
 			rel, err := filepath.Rel(root, p)
 			if err != nil {
 				return err
 			}
 			rel = filepath.ToSlash(rel)
+			if walkErr != nil {
+				// Unreadable entries below the root (e.g. foreign private dirs
+				// in a shared directory) cannot contain our artifacts.
+				if rel == "." || !errors.Is(walkErr, fs.ErrPermission) {
+					return walkErr
+				}
+				warnings = append(warnings, fmt.Sprintf("skipped unreadable %s", rel))
+				if d != nil && d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
 			if d.IsDir() {
 				if rel != "." && defaultSkipDirs[d.Name()] {
 					return filepath.SkipDir
