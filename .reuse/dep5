@@ -1,0 +1,48 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: plugin-template
+Upstream-Contact: The semrel Authors <https://github.com/SemRels/plugin-template>
+Source: https://github.com/SemRels/plugin-template
+
+# ----------------------------------------------------------------------------
+# Documentation and community health files
+# ----------------------------------------------------------------------------
+Files: *.md
+ .github/**/*.md
+Copyright: 2026 The semrel Authors
+License: Apache-2.0
+
+# ----------------------------------------------------------------------------
+# Build and tooling configuration
+# ----------------------------------------------------------------------------
+Files: Taskfile.yml
+ Taskfile.yaml
+ Dockerfile
+ go.mod
+ go.sum
+ .golangci.yml
+ .semrel.yaml
+ *.template
+ .gitignore
+ .gitignore.template
+ .pre-commit-config.yaml
+ .github/renovate.json
+ .github/**/*.yml
+ .github/**/*.yaml
+ .github/**/*.json
+ .github/**/*.template
+ .reuse/dep5
+ schema/*.json
+ commitlint.config.js
+ cmd/**/*.go
+ internal/**/*.go
+Copyright: 2026 The semrel Authors
+License: Apache-2.0
+
+# ----------------------------------------------------------------------------
+# Legal files (not covered by a license themselves)
+# ----------------------------------------------------------------------------
+Files: LICENSE
+ LICENSES/Apache-2.0.txt
+ NOTICE
+Copyright: 2026 The semrel Authors
+License: Apache-2.0
