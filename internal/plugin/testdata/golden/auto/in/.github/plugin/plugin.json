@@ -1,0 +1,7 @@
+{
+	"name": "copilot-tools",
+	"description": "Copilot CLI plugin",
+	"version": "0.9.0",
+	"agents": "agents/",
+	"skills": ["skills/"]
+}

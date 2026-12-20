@@ -1,6 +1,6 @@
 # Code of Conduct
 
-`plugin-template` is committed to providing a welcoming and harassment-free community.
+`updater-ai-plugin` is committed to providing a welcoming and harassment-free community.
 
 ## Our Pledge
 

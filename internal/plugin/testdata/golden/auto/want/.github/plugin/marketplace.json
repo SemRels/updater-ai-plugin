@@ -1,0 +1,8 @@
+{
+  "name": "acme-copilot",
+  "owner": {"name": "ACME"},
+  "metadata": {"description": "Copilot marketplace", "version": "1.2.3"},
+  "plugins": [
+    {"name": "copilot-tools", "source": "plugins/copilot-tools", "version": "1.2.3"}
+  ]
+}

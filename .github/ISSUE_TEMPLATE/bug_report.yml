@@ -1,11 +1,11 @@
 name: Bug Report
-description: Report a bug in plugin-template
+description: Report a bug in updater-ai-plugin
 labels: ["type: bug", "needs triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting a bug. For security vulnerabilities, use private reporting via https://github.com/SemRels/plugin-template/security/advisories/new.
+        Thank you for reporting a bug. For security vulnerabilities, use private reporting via https://github.com/SemRels/updater-ai-plugin/security/advisories/new.
   - type: input
     id: version
     attributes:

@@ -1,0 +1,5 @@
+{
+    "name": "no-version",
+    "version": "1.2.3",
+    "description": "Gets a version inserted after name"
+}
