@@ -1,72 +1,186 @@
-# plugin-template
+# updater-ai-plugin
 
-[![Latest Release](https://img.shields.io/github/v/release/SemRels/plugin-template?label=version&color=blue)](https://github.com/SemRels/plugin-template/releases/latest)
-[![CI](https://github.com/SemRels/plugin-template/actions/workflows/ci.yml/badge.svg)](https://github.com/SemRels/plugin-template/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/SemRels/plugin-template)](LICENSE)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/SemRels/plugin-template/badge)](https://scorecard.dev/viewer/?uri=github.com/SemRels/plugin-template)
-[![REUSE status](https://api.reuse.software/badge/github.com/SemRels/plugin-template)](https://api.reuse.software/info/github.com/SemRels/plugin-template)
+[![Latest Release](https://img.shields.io/github/v/release/SemRels/updater-ai-plugin?label=version&color=blue)](https://github.com/SemRels/updater-ai-plugin/releases/latest)
+[![CI](https://github.com/SemRels/updater-ai-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/SemRels/updater-ai-plugin/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/SemRels/updater-ai-plugin)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/SemRels/updater-ai-plugin/badge)](https://scorecard.dev/viewer/?uri=github.com/SemRels/updater-ai-plugin)
+[![REUSE status](https://api.reuse.software/badge/github.com/SemRels/updater-ai-plugin)](https://api.reuse.software/info/github.com/SemRels/updater-ai-plugin)
 
-Template repository for SemRels plugins built as standalone Go subprocess binaries.
+Updates the version fields of AI agent tooling artifacts: Claude Code plugins and marketplaces, GitHub Copilot / Agent Plugins, Codex plugins, Gemini CLI extensions, Agent Skills (`SKILL.md`) and custom agents / prompt files.
 
-This template reflects the current SemRels plugin architecture: semrel executes a plain Go CLI binary as a subprocess, passes plugin configuration through `SEMREL_PLUGIN_*` variables, passes release context through `SEMREL_*` variables, reads plugin output from standard output, and treats exit code `0` as success and any non-zero exit code as failure. There is no gRPC transport, no network listener, and no protobuf plumbing to wire up.
+This plugin is distributed as the standalone Go binary `semrel-plugin-updater-ai-plugin`. Semrel executes the binary as a subprocess, provides plugin configuration through `SEMREL_PLUGIN_*` environment variables, provides release context through `SEMREL_*` environment variables, reads standard output, and treats exit code `0` as success and any non-zero exit code as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your `$PATH`.
 
-## What the example plugin does
+Edits are surgical: only the bytes of the version value change. JSON key order, indentation, line endings, YAML frontmatter comments and quoting, and the Markdown body are preserved byte-for-byte. MCP `server.json` files are out of scope; use [`@semrel/updater-mcp`](https://github.com/SemRels/updater-mcp) for those.
 
-The scaffolded example is intentionally phase-agnostic. It reads `SEMREL_VERSION` and `SEMREL_DRY_RUN`, writes the required schema handshake to standard error, and prints a confirmation message to standard output:
+## Installation
+
+### Binary
+
+```bash
+go install github.com/SemRels/updater-ai-plugin/cmd/plugin@latest
+```
+
+### Docker
+
+Pre-built, multi-platform images (linux/amd64, linux/arm64) are published to the GitHub Container Registry on every release:
+
+```bash
+docker pull ghcr.io/semrels/updater-ai-plugin:latest
+```
+
+Images are signed with [cosign](https://github.com/sigstore/cosign) and include a full SBOM attestation. Verify the signature:
+
+```bash
+cosign verify ghcr.io/semrels/updater-ai-plugin:latest \
+  --certificate-identity-regexp 'https://github.com/SemRels/updater-ai-plugin/.github/workflows/container.yml.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+## Configuration
+
+With no arguments the plugin auto-detects every supported artifact below the repository root and updates the versions it finds:
+
+```yaml
+plugins:
+  - uses: "@semrel/updater-ai-plugin"
+    phase: pre-tag
+```
+
+## Options
+
+Every option can be set as an entry under `args` in `.semrel.yaml`. semrel passes each entry to the plugin as the environment variable shown in the table, so you can also set that variable directly (for example in your CI environment) instead of using `args`.
+
+| Argument | Environment variable | Required | Description | Default |
+| --- | --- | --- | --- | --- |
+| `formats` | `SEMREL_PLUGIN_FORMATS` | Optional | Formats to auto-detect: `auto` / `all`, `none` (only `files`), or a list of format names. | `auto` |
+| `files` | `SEMREL_PLUGIN_FILES` | Optional | Extra files as a YAML/JSON list of `{path, format}`; `path` is a glob (`**` supported). Overrides the detected format for matching files. | unset |
+| `plugins` | `SEMREL_PLUGIN_PLUGINS` | Optional | Names or globs of marketplace plugin entries to update. | all local entries |
+| `insert_missing` | `SEMREL_PLUGIN_INSERT_MISSING` | Optional | Insert a version field when it is missing. | `false` |
+| `optional` | `SEMREL_PLUGIN_OPTIONAL` | Optional | Downgrade "nothing found", unmatched `files` globs and unversioned explicit files to warnings. | `false` |
+| `exclude` | `SEMREL_PLUGIN_EXCLUDE` | Optional | Globs of files that are never updated. | unset |
+| `root` | `SEMREL_PLUGIN_ROOT` | Optional | Directory to scan; base for `files` and `exclude` globs. | `.` |
+
+List options accept comma, semicolon or newline separated strings, JSON arrays (`'["a", "b"]'`) and YAML block scalars. semrel stringifies native YAML lists and maps, so pass `files` as a block scalar (`|`) as shown below.
+
+## `SEMREL_*` release context used
+
+| Variable | Description |
+| --- | --- |
+| `SEMREL_VERSION` | Resolved release version for the current run. |
+| `SEMREL_NEXT_VERSION` | Next version computed by semrel; used when `SEMREL_VERSION` is unset. |
+| `SEMREL_TAG_PREFIX` | Stripped from the version if present (otherwise a leading `v` is stripped). |
+| `SEMREL_DRY_RUN` | Whether semrel is running in dry-run mode. |
+
+## Supported formats
+
+All formats are auto-detected by path (directories `.git`, `node_modules`, `vendor`, `.venv`, `venv`, `__pycache__` and `testdata` are skipped). Each format can be selected or disabled through `formats`.
+
+| Format | Auto-detected files | Updated fields |
+| --- | --- | --- |
+| `claude-plugin` | `**/.claude-plugin/plugin.json` | `version` |
+| `claude-marketplace` | `**/.claude-plugin/marketplace.json` | `version`, `metadata.version` (if present) and `plugins[].version` of entries with a local (relative path string) `source` |
+| `copilot-plugin` | `**/.github/plugin/plugin.json`, `**/.plugin/plugin.json` | `version` |
+| `copilot-marketplace` | `**/.github/plugin/marketplace.json`, `**/.plugin/marketplace.json` | same as `claude-marketplace` |
+| `agent-plugin` | any `plugin.json` whose `$schema` starts with `https://agent-plugins.org/schemas/` | `version` |
+| `codex-plugin` | `**/.codex-plugin/plugin.json` | `version` |
+| `gemini-extension` | `**/gemini-extension.json` | `version` |
+| `skill` | `**/SKILL.md` | YAML frontmatter `version` and/or `metadata.version` |
+| `custom-agent` | `**/*.agent.md`, `**/*.prompt.md`, `**/*.chatmode.md` | YAML frontmatter `version` and/or `metadata.version` |
+
+Rules:
+
+- Fields are only updated when they already exist. With `insert_missing: "true"` a missing version is inserted: JSON manifests get `"version"` directly after `"name"` (same indentation and line endings); Markdown frontmatter gets `metadata.version` (the [Agent Skills spec](https://agentskills.io/specification) has no top-level `version`, `metadata` is the designated place for extra keys).
+- Marketplace plugin entries are never inserted, and entries with remote sources (`{"source": "github", ...}`, `url`, `git-subdir`, `npm`, ...) are left alone because they are versioned elsewhere.
+- Auto-detected files without any version field are skipped with a note on stderr. Files listed in `files` must contain a version field (or `insert_missing` must be enabled) unless `optional` is set.
+- If no versioned artifact is found at all the plugin fails, unless `optional: "true"`.
+- All edits are computed and verified before anything is written; files are replaced atomically and keep their permissions.
+
+## Example behavior
+
+Only update Claude Code artifacts and a single plugin of the marketplace:
+
+```yaml
+plugins:
+  - uses: "@semrel/updater-ai-plugin"
+    phase: pre-tag
+    args:
+      formats: "claude-plugin, claude-marketplace"
+      plugins: "my-plugin"
+```
+
+Version Agent Skills, inserting `metadata.version` where it is missing:
+
+```yaml
+plugins:
+  - uses: "@semrel/updater-ai-plugin"
+    phase: pre-tag
+    args:
+      formats: "skill"
+      insert_missing: "true"
+```
+
+```markdown
+---
+name: pdf-processing
+description: Extract text and tables from PDF files.
+metadata:
+  version: "1.4.0"
+  author: example-org
+---
+```
+
+Disable auto-detection and list files with an explicit format (useful for non-standard locations):
+
+```yaml
+plugins:
+  - uses: "@semrel/updater-ai-plugin"
+    phase: pre-tag
+    args:
+      formats: "none"
+      files: |
+        - path: "dist/manifest/plugin.json"
+          format: claude-plugin
+        - path: "prompts/**/*.md"
+          format: custom-agent
+```
+
+### Dry-run
+
+In dry-run mode nothing is written. Human-readable logs and a machine-readable summary go to stderr, a unified diff goes to stdout:
 
 ```text
 stderr: plugin_schema_version=1
-stdout: example plugin invoked for version 1.2.3 (dry-run: false)
+stderr: [dry-run] updater-ai-plugin: would update .claude-plugin/plugin.json [claude-plugin] (version) to version 1.3.0
+stderr: plugin_dry_run_summary={"files":[".claude-plugin/plugin.json"],"version":"1.3.0"}
+stdout: --- a/.claude-plugin/plugin.json
+stdout: +++ b/.claude-plugin/plugin.json
+stdout: @@ -1,5 +1,5 @@
+stdout:  {
+stdout:    "name": "my-plugin",
+stdout: -  "version": "1.2.0",
+stdout: +  "version": "1.3.0",
+stdout:    "description": "Example plugin"
+stdout:  }
 ```
 
-## Plugin contract
+Outside dry-run the updated paths are printed on stdout, one per line, so they can be committed by a later plugin.
 
-| Item | Behavior |
-| --- | --- |
-| `plugin_schema_version=1` | The **first line written to stderr** must be `plugin_schema_version=1` (declares schema v1 + dry-run contract support). |
-| `SEMREL_VERSION` | Required release version for this example plugin. |
-| `SEMREL_DRY_RUN` | Boolean (`true`/`false`) indicating dry-run mode. Must write human-readable status logs on `stderr`, preview diffs/content/payloads on `stdout`, fail soft on missing credentials, and make zero side effects. |
-| `SEMREL_PLUGIN_*` | Reserved for your phase-specific plugin configuration. |
-| stdout | Write the plugin's functional output (and in dry-run: diffs, rendered changelogs/release notes, commands, or payloads) here. |
-| stderr | Write `plugin_schema_version=1`, optional `plugin_dry_run_summary=<json>`, diagnostics, validation errors, and dry-run log lines here. |
-| exit code | `0` means success; any non-zero code means failure. |
+## Future work
 
-## Repository layout
-
-```text
-cmd/plugin/              Thin environment-variable wrapper and process entry point
-internal/plugin/         Pure, testable plugin logic with no os/env dependencies
-.github/workflows/       CI, release, security, template-sync, and semrel self-release automation
-.semrel.yaml             semrel dogfooding configuration for this repository
-```
-
-## Use this template for a real plugin
-
-1. Create a new repository from this template or copy it into your plugin repository.
-2. Rename the Go module in `go.mod` to `github.com/SemRels/<your-plugin-repo>`.
-3. Rename the binary/package descriptions from `plugin-template` to your plugin name.
-4. Implement your phase-specific logic in `internal/plugin/` as pure Go.
-5. Keep `cmd/plugin/main.go` thin: read `SEMREL_*` / `SEMREL_PLUGIN_*` with `os.Getenv` (or an injected `getenv` in tests), translate them into a config struct, then call the internal package.
-6. Extend the README tables with every `SEMREL_PLUGIN_*` and `SEMREL_*` variable your plugin consumes.
-7. Update `.semrel.yaml` and replace the example phase assignment comments/configuration with the plugins and phases your real plugin release process needs.
+- Codex marketplaces (`.agents/plugins/marketplace.json`) and bare root `marketplace.json` files: no verified version field yet.
+- OpenAI / ChatGPT Apps manifests: no well-defined version field in the published spec.
+- MCP `server.json`: handled by [`@semrel/updater-mcp`](https://github.com/SemRels/updater-mcp).
 
 ## Local development
 
 ```bash
 go build ./...
 go test ./...
-```
-
-## Example semrel configuration
-
-```yaml
-plugins:
-  - name: example-plugin
-    path: ~/.semrel/plugins/semrel-plugin-example
-    env:
-      SEMREL_PLUGIN_SAMPLE_OPTION: "value"
+go test ./internal/plugin -run TestGolden -update   # regenerate golden files
 ```
 
 ## License
 
 Apache-2.0
+
+<!-- This code has been fully generated by an AI. -->

@@ -3,9 +3,9 @@
 # SPDX-FileCopyrightText: 2026 The semrel Authors
 # yaml-language-server: $schema=http://json-schema.org/draft-07/schema#
 repository:
-  name: plugin-template
-  description: Template repository for SemRels plugins built as standalone Go subprocess binaries
-  topics: semrel, template, plugin, go
+  name: updater-ai-plugin
+  description: "Semrel updater plugin that updates the version of AI agent plugins, skills and extensions (Claude Code, Copilot, Gemini CLI, Agent Skills)"
+  topics: semrel, semrel-plugin, ai, agents, updater
 
   private: false
   has_issues: true

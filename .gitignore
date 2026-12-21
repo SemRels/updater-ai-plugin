@@ -30,3 +30,4 @@ build/
 # Semrel
 .semrel/
 .semrel-analytics.jsonl
+.tmp/
