@@ -46,30 +46,6 @@ plugins:
     phase: pre-tag
 ```
 
-## Supported formats
-
-All formats are auto-detected by path (directories `.git`, `node_modules`, `vendor`, `.venv`, `venv`, `__pycache__` and `testdata` are skipped). Each format can be selected or disabled through `formats`.
-
-| Format | Auto-detected files | Updated fields |
-| --- | --- | --- |
-| `claude-plugin` | `**/.claude-plugin/plugin.json` | `version` |
-| `claude-marketplace` | `**/.claude-plugin/marketplace.json` | `version`, `metadata.version` (if present) and `plugins[].version` of entries with a local (relative path string) `source` |
-| `copilot-plugin` | `**/.github/plugin/plugin.json`, `**/.plugin/plugin.json` | `version` |
-| `copilot-marketplace` | `**/.github/plugin/marketplace.json`, `**/.plugin/marketplace.json` | same as `claude-marketplace` |
-| `agent-plugin` | any `plugin.json` whose `$schema` starts with `https://agent-plugins.org/schemas/` | `version` |
-| `codex-plugin` | `**/.codex-plugin/plugin.json` | `version` |
-| `gemini-extension` | `**/gemini-extension.json` | `version` |
-| `skill` | `**/SKILL.md` | YAML frontmatter `version` and/or `metadata.version` |
-| `custom-agent` | `**/*.agent.md`, `**/*.prompt.md`, `**/*.chatmode.md` | YAML frontmatter `version` and/or `metadata.version` |
-
-Rules:
-
-- Fields are only updated when they already exist. With `insert_missing: "true"` a missing version is inserted: JSON manifests get `"version"` directly after `"name"` (same indentation and line endings); Markdown frontmatter gets `metadata.version` (the [Agent Skills spec](https://agentskills.io/specification) has no top-level `version`, `metadata` is the designated place for extra keys).
-- Marketplace plugin entries are never inserted, and entries with remote sources (`{"source": "github", ...}`, `url`, `git-subdir`, `npm`, ...) are left alone because they are versioned elsewhere.
-- Auto-detected files without any version field are skipped with a note on stderr. Files listed in `files` must contain a version field (or `insert_missing` must be enabled) unless `optional` is set.
-- If no versioned artifact is found at all the plugin fails, unless `optional: "true"`.
-- All edits are computed and verified before anything is written; files are replaced atomically and keep their permissions.
-
 ## Options
 
 Every option can be set as an entry under `args` in `.semrel.yaml`. semrel passes each entry to the plugin as the environment variable shown in the table, so you can also set that variable directly (for example in your CI environment) instead of using `args`.
@@ -95,7 +71,31 @@ List options accept comma, semicolon or newline separated strings, JSON arrays (
 | `SEMREL_TAG_PREFIX` | Stripped from the version if present (otherwise a leading `v` is stripped). |
 | `SEMREL_DRY_RUN` | Whether semrel is running in dry-run mode. |
 
-## Examples
+## Supported formats
+
+All formats are auto-detected by path (directories `.git`, `node_modules`, `vendor`, `.venv`, `venv`, `__pycache__` and `testdata` are skipped). Each format can be selected or disabled through `formats`.
+
+| Format | Auto-detected files | Updated fields |
+| --- | --- | --- |
+| `claude-plugin` | `**/.claude-plugin/plugin.json` | `version` |
+| `claude-marketplace` | `**/.claude-plugin/marketplace.json` | `version`, `metadata.version` (if present) and `plugins[].version` of entries with a local (relative path string) `source` |
+| `copilot-plugin` | `**/.github/plugin/plugin.json`, `**/.plugin/plugin.json` | `version` |
+| `copilot-marketplace` | `**/.github/plugin/marketplace.json`, `**/.plugin/marketplace.json` | same as `claude-marketplace` |
+| `agent-plugin` | any `plugin.json` whose `$schema` starts with `https://agent-plugins.org/schemas/` | `version` |
+| `codex-plugin` | `**/.codex-plugin/plugin.json` | `version` |
+| `gemini-extension` | `**/gemini-extension.json` | `version` |
+| `skill` | `**/SKILL.md` | YAML frontmatter `version` and/or `metadata.version` |
+| `custom-agent` | `**/*.agent.md`, `**/*.prompt.md`, `**/*.chatmode.md` | YAML frontmatter `version` and/or `metadata.version` |
+
+Rules:
+
+- Fields are only updated when they already exist. With `insert_missing: "true"` a missing version is inserted: JSON manifests get `"version"` directly after `"name"` (same indentation and line endings); Markdown frontmatter gets `metadata.version` (the [Agent Skills spec](https://agentskills.io/specification) has no top-level `version`, `metadata` is the designated place for extra keys).
+- Marketplace plugin entries are never inserted, and entries with remote sources (`{"source": "github", ...}`, `url`, `git-subdir`, `npm`, ...) are left alone because they are versioned elsewhere.
+- Auto-detected files without any version field are skipped with a note on stderr. Files listed in `files` must contain a version field (or `insert_missing` must be enabled) unless `optional` is set.
+- If no versioned artifact is found at all the plugin fails, unless `optional: "true"`.
+- All edits are computed and verified before anything is written; files are replaced atomically and keep their permissions.
+
+## Example behavior
 
 Only update Claude Code artifacts and a single plugin of the marketplace:
 
