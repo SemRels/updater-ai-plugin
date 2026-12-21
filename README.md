@@ -26,6 +26,14 @@ those.
 
 ## Installation
 
+```sh
+semrel plugin install @semrel/updater-ai-plugin
+```
+
+This installs the binary from the registry and records its checksums in
+`.semrel.lock`. See the [plugin documentation] for configuration, prerequisites,
+and dry-run behavior.
+
 ### Binary
 
 ```bash
@@ -222,3 +230,4 @@ go test ./internal/plugin -run TestGolden -update   # regenerate golden files
 
 Apache-2.0
 
+[plugin documentation]: https://www.semrel.io/plugins/updaters/updater-ai-plugin/
