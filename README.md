@@ -6,13 +6,33 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/SemRels/updater-ai-plugin/badge)](https://scorecard.dev/viewer/?uri=github.com/SemRels/updater-ai-plugin)
 [![REUSE status](https://api.reuse.software/badge/github.com/SemRels/updater-ai-plugin)](https://api.reuse.software/info/github.com/SemRels/updater-ai-plugin)
 
-Updates the version fields of AI agent tooling artifacts: Claude Code plugins and marketplaces, GitHub Copilot / Agent Plugins, Codex plugins, Gemini CLI extensions, Agent Skills (`SKILL.md`) and custom agents / prompt files.
+Updates the version fields of AI agent tooling artifacts: Claude Code plugins
+and marketplaces, GitHub Copilot / Agent Plugins, Codex plugins, Gemini CLI
+extensions, Agent Skills (`SKILL.md`) and custom agents / prompt files.
 
-This plugin is distributed as the standalone Go binary `semrel-plugin-updater-ai-plugin`. Semrel executes the binary as a subprocess, provides plugin configuration through `SEMREL_PLUGIN_*` environment variables, provides release context through `SEMREL_*` environment variables, reads standard output, and treats exit code `0` as success and any non-zero exit code as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your `$PATH`.
+This plugin is distributed as the standalone Go binary
+`semrel-plugin-updater-ai-plugin`. Semrel executes the binary as a subprocess,
+provides plugin configuration through `SEMREL_PLUGIN_*` environment variables,
+provides release context through `SEMREL_*` environment variables, reads
+standard output, and treats exit code `0` as success and any non-zero exit code
+as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your
+`$PATH`.
 
-Edits are surgical: only the bytes of the version value change. JSON key order, indentation, line endings, YAML frontmatter comments and quoting, and the Markdown body are preserved byte-for-byte. MCP `server.json` files are out of scope; use [`@semrel/updater-mcp`](https://github.com/SemRels/updater-mcp) for those.
+Edits are surgical: only the bytes of the version value change. JSON key order,
+indentation, line endings, YAML frontmatter comments and quoting, and the
+Markdown body are preserved byte-for-byte. MCP `server.json` files are out of
+scope; use [`@semrel/updater-mcp`](https://github.com/SemRels/updater-mcp) for
+those.
 
 ## Installation
+
+```sh
+semrel plugin install @semrel/updater-ai-plugin
+```
+
+This installs the binary from the registry and records its checksums in
+`.semrel.lock`. See the [plugin documentation] for configuration, prerequisites,
+and dry-run behavior.
 
 ### Binary
 
@@ -22,13 +42,15 @@ go install github.com/SemRels/updater-ai-plugin/cmd/plugin@latest
 
 ### Docker
 
-Pre-built, multi-platform images (linux/amd64, linux/arm64) are published to the GitHub Container Registry on every release:
+Pre-built, multi-platform images (linux/amd64, linux/arm64) are published to the
+GitHub Container Registry on every release:
 
 ```bash
 docker pull ghcr.io/semrels/updater-ai-plugin:latest
 ```
 
-Images are signed with [cosign](https://github.com/sigstore/cosign) and include a full SBOM attestation. Verify the signature:
+Images are signed with [cosign](https://github.com/sigstore/cosign) and include
+a full SBOM attestation. Verify the signature:
 
 ```bash
 cosign verify ghcr.io/semrels/updater-ai-plugin:latest \
@@ -38,7 +60,8 @@ cosign verify ghcr.io/semrels/updater-ai-plugin:latest \
 
 ## Configuration
 
-With no arguments the plugin auto-detects every supported artifact below the repository root and updates the versions it finds:
+With no arguments the plugin auto-detects every supported artifact below the
+repository root and updates the versions it finds:
 
 ```yaml
 plugins:
@@ -48,7 +71,10 @@ plugins:
 
 ## Options
 
-Every option can be set as an entry under `args` in `.semrel.yaml`. semrel passes each entry to the plugin as the environment variable shown in the table, so you can also set that variable directly (for example in your CI environment) instead of using `args`.
+Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
+passes each entry to the plugin as the environment variable shown in the table,
+so you can also set that variable directly (for example in your CI environment)
+instead of using `args`.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
@@ -60,7 +86,9 @@ Every option can be set as an entry under `args` in `.semrel.yaml`. semrel passe
 | `exclude` | `SEMREL_PLUGIN_EXCLUDE` | Optional | Globs of files that are never updated. | unset |
 | `root` | `SEMREL_PLUGIN_ROOT` | Optional | Directory to scan; base for `files` and `exclude` globs. | `.` |
 
-List options accept comma, semicolon or newline separated strings, JSON arrays (`'["a", "b"]'`) and YAML block scalars. semrel stringifies native YAML lists and maps, so pass `files` as a block scalar (`|`) as shown below.
+List options accept comma, semicolon or newline separated strings, JSON arrays
+(`'["a", "b"]'`) and YAML block scalars. semrel stringifies native YAML lists
+and maps, so pass `files` as a block scalar (`|`) as shown below.
 
 ## `SEMREL_*` release context used
 
@@ -73,7 +101,9 @@ List options accept comma, semicolon or newline separated strings, JSON arrays (
 
 ## Supported formats
 
-All formats are auto-detected by path (directories `.git`, `node_modules`, `vendor`, `.venv`, `venv`, `__pycache__` and `testdata` are skipped). Each format can be selected or disabled through `formats`.
+All formats are auto-detected by path (directories `.git`, `node_modules`,
+`vendor`, `.venv`, `venv`, `__pycache__` and `testdata` are skipped). Each
+format can be selected or disabled through `formats`.
 
 | Format | Auto-detected files | Updated fields |
 | --- | --- | --- |
@@ -89,11 +119,22 @@ All formats are auto-detected by path (directories `.git`, `node_modules`, `vend
 
 Rules:
 
-- Fields are only updated when they already exist. With `insert_missing: "true"` a missing version is inserted: JSON manifests get `"version"` directly after `"name"` (same indentation and line endings); Markdown frontmatter gets `metadata.version` (the [Agent Skills spec](https://agentskills.io/specification) has no top-level `version`, `metadata` is the designated place for extra keys).
-- Marketplace plugin entries are never inserted, and entries with remote sources (`{"source": "github", ...}`, `url`, `git-subdir`, `npm`, ...) are left alone because they are versioned elsewhere.
-- Auto-detected files without any version field are skipped with a note on stderr. Files listed in `files` must contain a version field (or `insert_missing` must be enabled) unless `optional` is set.
-- If no versioned artifact is found at all the plugin fails, unless `optional: "true"`.
-- All edits are computed and verified before anything is written; files are replaced atomically and keep their permissions.
+- Fields are only updated when they already exist. With `insert_missing: "true"`
+  a missing version is inserted: JSON manifests get `"version"` directly after
+  `"name"` (same indentation and line endings); Markdown frontmatter gets
+  `metadata.version` (the [Agent Skills
+  spec](https://agentskills.io/specification) has no top-level `version`,
+  `metadata` is the designated place for extra keys).
+- Marketplace plugin entries are never inserted, and entries with remote sources
+  (`{"source": "github", ...}`, `url`, `git-subdir`, `npm`, ...) are left alone
+  because they are versioned elsewhere.
+- Auto-detected files without any version field are skipped with a note on
+  stderr. Files listed in `files` must contain a version field (or
+  `insert_missing` must be enabled) unless `optional` is set.
+- If no versioned artifact is found at all the plugin fails, unless
+  `optional: "true"`.
+- All edits are computed and verified before anything is written; files are
+  replaced atomically and keep their permissions.
 
 ## Example behavior
 
@@ -129,7 +170,8 @@ metadata:
 ---
 ```
 
-Disable auto-detection and list files with an explicit format (useful for non-standard locations):
+Disable auto-detection and list files with an explicit format (useful for
+non-standard locations):
 
 ```yaml
 plugins:
@@ -146,7 +188,8 @@ plugins:
 
 ### Dry-run
 
-In dry-run mode nothing is written. Human-readable logs and a machine-readable summary go to stderr, a unified diff goes to stdout:
+In dry-run mode nothing is written. Human-readable logs and a machine-readable
+summary go to stderr, a unified diff goes to stdout:
 
 ```text
 stderr: plugin_schema_version=1
@@ -163,13 +206,17 @@ stdout:    "description": "Example plugin"
 stdout:  }
 ```
 
-Outside dry-run the updated paths are printed on stdout, one per line, so they can be committed by a later plugin.
+Outside dry-run the updated paths are printed on stdout, one per line, so they
+can be committed by a later plugin.
 
 ## Future work
 
-- Codex marketplaces (`.agents/plugins/marketplace.json`) and bare root `marketplace.json` files: no verified version field yet.
-- OpenAI / ChatGPT Apps manifests: no well-defined version field in the published spec.
-- MCP `server.json`: handled by [`@semrel/updater-mcp`](https://github.com/SemRels/updater-mcp).
+- Codex marketplaces (`.agents/plugins/marketplace.json`) and bare root
+  `marketplace.json` files: no verified version field yet.
+- OpenAI / ChatGPT Apps manifests: no well-defined version field in the
+  published spec.
+- MCP `server.json`: handled by
+  [`@semrel/updater-mcp`](https://github.com/SemRels/updater-mcp).
 
 ## Local development
 
@@ -183,4 +230,4 @@ go test ./internal/plugin -run TestGolden -update   # regenerate golden files
 
 Apache-2.0
 
-<!-- This code has been fully generated by an AI. -->
+[plugin documentation]: https://www.semrel.io/plugins/updaters/updater-ai-plugin/
