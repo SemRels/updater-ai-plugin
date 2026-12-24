@@ -11,12 +11,9 @@ and marketplaces, GitHub Copilot / Agent Plugins, Codex plugins, Gemini CLI
 extensions, Agent Skills (`SKILL.md`) and custom agents / prompt files.
 
 This plugin is distributed as the standalone Go binary
-`semrel-plugin-updater-ai-plugin`. Semrel executes the binary as a subprocess,
-provides plugin configuration through `SEMREL_PLUGIN_*` environment variables,
-provides release context through `SEMREL_*` environment variables, reads
-standard output, and treats exit code `0` as success and any non-zero exit code
-as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your
-`$PATH`.
+`semrel-plugin-updater-ai-plugin`. Semrel starts the binary and talks to it
+over the semrel gRPC plugin protocol (see [Protocol](#protocol)). Install the
+binary in `~/.semrel/plugins/` or anywhere on your `$PATH`.
 
 Edits are surgical: only the bytes of the version value change. JSON key order,
 indentation, line endings, YAML frontmatter comments and quoting, and the
@@ -71,10 +68,10 @@ plugins:
 
 ## Options
 
-Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
-passes each entry to the plugin as the environment variable shown in the table,
-so you can also set that variable directly (for example in your CI environment)
-instead of using `args`.
+Every option can be set as an entry under `args` in `.semrel.yaml`. You can
+also set the environment variable shown in the table in the environment semrel
+runs in (for example in your CI environment). `args` take precedence over the
+environment variable.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
@@ -90,14 +87,13 @@ List options accept comma, semicolon or newline separated strings, JSON arrays
 (`'["a", "b"]'`) and YAML block scalars. semrel stringifies native YAML lists
 and maps, so pass `files` as a block scalar (`|`) as shown below.
 
-## `SEMREL_*` release context used
+## Release context used
 
-| Variable | Description |
+| Field | Description |
 | --- | --- |
-| `SEMREL_VERSION` | Resolved release version for the current run. |
-| `SEMREL_NEXT_VERSION` | Next version computed by semrel; used when `SEMREL_VERSION` is unset. |
-| `SEMREL_TAG_PREFIX` | Stripped from the version if present (otherwise a leading `v` is stripped). |
-| `SEMREL_DRY_RUN` | Whether semrel is running in dry-run mode. |
+| version | Resolved release version for the current run. |
+| tag prefix | Stripped from the version if present (otherwise a leading `v` is stripped). |
+| dry-run | Whether semrel is running in dry-run mode. |
 
 ## Supported formats
 
@@ -188,26 +184,44 @@ plugins:
 
 ### Dry-run
 
-In dry-run mode nothing is written. Human-readable logs and a machine-readable
-summary go to stderr, a unified diff goes to stdout:
+In dry-run mode nothing is written. The plugin returns a unified diff in
+`report.output` and a machine-readable summary in `report.summary_json`;
+human-readable logs go to stderr:
 
 ```text
-stderr: plugin_schema_version=1
 stderr: [dry-run] updater-ai-plugin: would update .claude-plugin/plugin.json [claude-plugin] (version) to version 1.3.0
-stderr: plugin_dry_run_summary={"files":[".claude-plugin/plugin.json"],"version":"1.3.0"}
-stdout: --- a/.claude-plugin/plugin.json
-stdout: +++ b/.claude-plugin/plugin.json
-stdout: @@ -1,5 +1,5 @@
-stdout:  {
-stdout:    "name": "my-plugin",
-stdout: -  "version": "1.2.0",
-stdout: +  "version": "1.3.0",
-stdout:    "description": "Example plugin"
-stdout:  }
+output: --- a/.claude-plugin/plugin.json
+output: +++ b/.claude-plugin/plugin.json
+output: @@ -1,5 +1,5 @@
+output:  {
+output:    "name": "my-plugin",
+output: -  "version": "1.2.0",
+output: +  "version": "1.3.0",
+output:    "description": "Example plugin"
+output:  }
+summary_json: {"files":[".claude-plugin/plugin.json"],"version":"1.3.0"}
 ```
 
-Outside dry-run the updated paths are printed on stdout, one per line, so they
-can be committed by a later plugin.
+Outside dry-run the updated paths are returned in `updated_files` (and listed
+in `report.output`, one per line), so they can be committed by a later plugin.
+
+Try the plugin manually with `semrel plugin call`:
+
+```bash
+semrel plugin call updater-ai-plugin --phase pre-tag --version 1.3.0 \
+  --arg formats=claude-plugin --dry-run
+```
+
+## Protocol
+
+The plugin speaks only the semrel gRPC plugin protocol
+([ADR-001](https://github.com/SemRels/semrel/blob/main/docs/adr/ADR-001-grpc-plugin-transport.md),
+hashicorp/go-plugin) and serves `FilesUpdaterPlugin.UpdateFiles`. It requires a
+semrel 0.33.0 or later. The legacy
+`SEMREL_*` environment/stdout/exit-code protocol is no longer supported:
+running the binary directly prints a hint and exits with code 2. Use
+`plugin --version` to print the plugin version. `SEMREL_PLUGIN_*` environment
+variables remain a valid source for the options above.
 
 ## Future work
 
